@@ -1,0 +1,38 @@
+Agis en tant qu'Architecte Logiciel et Expert en Géomatique. 
+
+Tâche : 
+Développer une application Python complète (CLI ou backend) pour la gestion de projet géodésique et la création d'un modèle de géoïde hybride par interpolation spatiale (Krigeage et Collocation par Moindres Carrés). Le cas d'usage cible est l'audit topographique par LiDAR mobile d'un tronçon autoroutier de 25 km (type Autoroute Est-Ouest).
+
+Architecture de l'Application :
+L'application doit suivre une conception Orientée Objet (OOP) séparant la couche de données (Data Layer), la logique métier (Business Logic / Math), et l'exportation.
+
+1. Couche de Données et Gestion de Projet (SQLite & ASCII) :
+   - Créer une classe `ProjectManager` gérant un projet géodésique.
+   - Base de données : Utiliser `sqlite3` pour stocker les métadonnées du projet, les GCPs (X, Y, h_gnss, H_niv, N_grav), et la définition de la trajectoire.
+   - Importation : Implémenter des méthodes pour ingérer les GCPs soit depuis des fichiers ASCII (CSV/TXT via `pandas`), soit depuis la base SQLite.
+   - Persistance : Sauvegarder automatiquement l'état du projet et les paramètres de modélisation dans la base SQLite.
+
+2. Couche Mathématique (Géoïde Hybride) :
+   - Équation de base : Résidu delta_N = (h - H) - N_grav. Géoïde hybride = N_grav + delta_N_interpole.
+   - Implémenter un design pattern "Strategy" ou une classe `GeoidModeler` permettant de basculer entre deux algorithmes :
+     * Méthode A : Krigeage Ordinaire (via `PyKrige`, variogramme sphérique).
+     * Méthode B : Collocation par Moindres Carrés (LSC) développée en Python pur (`numpy` / `scipy.linalg`), utilisant `scipy.spatial.distance.cdist` pour la matrice de covariance, et intégrant une matrice de bruit D sur la diagonale.
+
+3. Génération de Grille et Exportation (GTX / BIN) :
+   - Les formats standards géodésiques (.gtx, .bin) nécessitent une grille 2D régulière, et non une simple ligne 1D.
+   - Implémenter une méthode pour générer une grille régulière (Bounding Box autour de la trajectoire de 25 km, avec un pas paramétrable, ex: 50m).
+   - Calculer le géoïde hybride sur tous les nœuds de cette grille 2D.
+   - Créer un module d'exportation `GridExporter` avec deux méthodes :
+     * `to_bin()` : Exporter la grille sous forme de matrice binaire brute (`numpy.tofile` ou module `struct`), accompagnée d'un fichier d'en-tête ASCII (façon ESRI BIL/HDR).
+     * `to_gtx()` : Exporter la grille au format binaire VDatum/PROJ GTX (Header de 40 octets décrivant les limites géographiques et le pas, suivi des valeurs flottantes en double ou simple précision, Big-Endian ou Little-Endian selon le standard).
+
+4. Simulation et Visualisation (Mock Data) :
+   - Fonction d'initialisation : Générer un jeu de données factice de 11 GCPs sur 25 km et peupler la base SQLite initiale.
+   - Générer un graphique de validation (Matplotlib) affichant la carte 2D couleur de la grille hybride calculée, superposée avec la trajectoire du MMS et l'emplacement des GCPs.
+
+Contraintes techniques strictes :
+- Typage statique complet (`typing`) pour toutes les fonctions et méthodes.
+- Gestion robuste des exceptions (ex: vérifier les dimensions de la grille avant export, gérer les fichiers SQLite verrouillés).
+- Docstrings format Google.
+- Vectorisation des calculs : Interdiction d'utiliser des boucles `for` pour évaluer les points de la grille ou la matrice de covariance.
+- Code prêt pour la production, exécutable via un bloc `if __name__ == '__main__':` déroulant le workflow complet (Création projet -> Import ASCII -> Sauvegarde SQLite -> Krigeage -> Export GTX -> Affichage).
