@@ -28,23 +28,27 @@ L'application suit une architecture en 8 couches.
    - fichier : `src/calculgeoide/project_manager.py`
    - role : creer le schema SQLite, importer les GCPs, persister la trajectoire et les parametres de modelisation.
 
-4. Couche de reprojection
+4. Couche de validation des uploads
+   - fichier : `src/calculgeoide/uploads.py`
+   - role : parser et valider les fichiers CSV/TXT envoyes via l'API ou la couche web avant tout calcul.
+
+5. Couche de reprojection
    - fichier : `src/calculgeoide/reprojection.py`
    - role : convertir explicitement des donnees terrain depuis un CRS projete vers un CRS geographique de travail via `pyproj`.
 
-5. Couche metier / mathematique
+6. Couche metier / mathematique
    - fichier : `src/calculgeoide/geoid_modeler.py`
    - role : generer la grille, convertir les coordonnees en repere metrique local, interpoler `delta_N`, reconstruire la surface hybride.
 
-6. Couche validation qualite
+7. Couche validation qualite
    - fichier : `src/calculgeoide/quality.py`
    - role : produire des indicateurs de controle, dont le leave-one-out RMSE et le ratio de predictions sous 5 cm.
 
-7. Couche export et restitution
+8. Couche export et restitution
    - fichiers : `src/calculgeoide/exporters.py`, `src/calculgeoide/visualization.py`
    - role : exporter les grilles et produire la figure de validation.
 
-8. Couches API REST et web
+9. Couches API REST et web
    - fichiers : `src/calculgeoide/api.py`, `src/calculgeoide/web.py`
    - role : exposer les workflows en JSON et proposer une interface HTML/CSS simple.
 
@@ -60,6 +64,8 @@ L'application suit une architecture en 8 couches.
   - objets `WorkflowRequest`, `WorkflowArtifacts` et `GeodeticWorkflowService`.
 - `reprojection.py`
   - objets `ReprojectionConfig` et `ReprojectionService`.
+- `uploads.py`
+  - validation de schema pour les fichiers terrain uploades.
 - `quality.py`
   - objet `QualityValidator` et rapport de qualite.
 

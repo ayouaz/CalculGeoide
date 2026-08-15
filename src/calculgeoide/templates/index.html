@@ -16,6 +16,13 @@
             </p>
             <form id="workflow-form" class="grid-form">
                 <label>
+                    Mode d'execution
+                    <select name="run_mode" id="run_mode">
+                        <option value="mock">mock</option>
+                        <option value="upload">upload CSV</option>
+                    </select>
+                </label>
+                <label>
                     Nom du projet
                     <input name="project_name" value="{{ default_payload.project_name }}" required>
                 </label>
@@ -50,8 +57,20 @@
                     CRS de travail
                     <input name="working_crs" value="{{ default_payload.working_crs }}" required>
                 </label>
+                <label class="file-field">
+                    Fichier GCPs CSV/TXT
+                    <input name="gcps_file" type="file" accept=".csv,.txt">
+                </label>
+                <label class="file-field">
+                    Fichier trajectoire CSV/TXT
+                    <input name="trajectory_file" type="file" accept=".csv,.txt">
+                </label>
                 <button type="submit">Executer le workflow</button>
             </form>
+            <p class="help">
+                En mode `upload`, le fichier GCP doit contenir `name,x,y,h_gnss,h_niv,n_grav`
+                et optionnellement `sigma`. Le fichier trajectoire doit contenir `station,x,y`.
+            </p>
         </section>
 
         <section class="panel">

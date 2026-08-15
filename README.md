@@ -16,6 +16,7 @@ Application Python OOP pour la gestion de projet geodesique, la modelisation d'u
 - couche application dediee pour orchestrer le workflow complet
 - couche API REST avec `FastAPI`
 - couche web HTML/CSS pour piloter un workflow depuis le navigateur
+- import de donnees terrain via upload CSV valide avant calcul
 
 ## Lancement
 
@@ -41,12 +42,19 @@ Lancer l'API REST et la couche web :
 python run_api.py
 ```
 
+Upload terrain via API REST :
+
+```text
+POST /api/v1/workflows/from-files
+```
+
 ## Structure
 
 - `src/calculgeoide/project_manager.py` : couche donnees et persistence
 - `src/calculgeoide/geoid_modeler.py` : logique mathematique et strategies
 - `src/calculgeoide/reprojection.py` : couche de reprojection explicite via pyproj
 - `src/calculgeoide/quality.py` : couche validation qualite et controle des calculs
+- `src/calculgeoide/uploads.py` : validation des fichiers CSV/TXT uploades
 - `src/calculgeoide/service.py` : couche application / orchestration
 - `src/calculgeoide/exporters.py` : export des grilles
 - `src/calculgeoide/mock_data.py` : generation des donnees factices

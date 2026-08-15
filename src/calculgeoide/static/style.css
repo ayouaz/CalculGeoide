@@ -28,6 +28,13 @@ body {
     color: #42536a;
 }
 
+.help {
+    margin-bottom: 0;
+    color: #51627a;
+    line-height: 1.5;
+    font-size: 14px;
+}
+
 .grid-form {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -40,6 +47,10 @@ body {
     gap: 8px;
     font-size: 14px;
     color: #33445c;
+}
+
+.file-field input {
+    background: #f8fbff;
 }
 
 .grid-form input,

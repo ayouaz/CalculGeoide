@@ -133,6 +133,44 @@ Extrait :
 }
 ```
 
+## 4. Workflow avec upload de fichiers CSV
+
+```http
+POST /api/v1/workflows/from-files
+Content-Type: multipart/form-data
+```
+
+Champs formulaire :
+
+- `project_name`
+- `output_dir`
+- `database`
+- `method`
+- `grid_step_m`
+- `bbox_margin_m`
+- `input_crs`
+- `working_crs`
+- `gcps_file`
+- `trajectory_file`
+
+Le fichier `gcps_file` doit contenir :
+
+- `name`
+- `x`
+- `y`
+- `h_gnss`
+- `h_niv`
+- `n_grav`
+- `sigma` optionnel
+
+Le fichier `trajectory_file` doit contenir :
+
+- `station`
+- `x`
+- `y`
+
+La validation de schéma est effectuee avant le calcul. Si une colonne obligatoire manque, l'API repond en `400`.
+
 ## Couche web
 
 La page web est accessible a la racine :
@@ -144,6 +182,7 @@ GET /
 Elle fournit :
 
 - un formulaire de parametrage ;
+- un mode `mock` et un mode `upload CSV` ;
 - un appel automatique a l'API REST ;
 - une zone d'affichage JSON des resultats.
 

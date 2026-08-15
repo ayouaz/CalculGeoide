@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
+from io import BytesIO
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -183,6 +184,34 @@ class ProjectManager:
             normalized["sigma"] = 0.02
         return self._validate_gcps(normalized)
 
+    def load_gcps_from_bytes(self, content: bytes) -> pd.DataFrame:
+        """Load and validate GCPs from uploaded ASCII content.
+
+        Args:
+            content: CSV or TXT file bytes.
+
+        Returns:
+            Validated GCP dataframe.
+        """
+        frame = pd.read_csv(BytesIO(content), sep=None, engine="python", comment="#")
+        normalized = frame.rename(
+            columns={
+                "X": "x",
+                "Y": "y",
+                "h": "h_gnss",
+                "H": "h_niv",
+                "H_niv": "h_niv",
+                "h_niv": "h_niv",
+                "N_grav": "n_grav",
+                "N": "n_grav",
+                "Name": "name",
+                "Sigma": "sigma",
+            }
+        )
+        if "sigma" not in normalized.columns:
+            normalized["sigma"] = 0.02
+        return self._validate_gcps(normalized)
+
     def replace_gcps(self, gcps: pd.DataFrame) -> None:
         """Replace all persisted GCPs.
 
@@ -251,6 +280,47 @@ class ProjectManager:
                 connection,
             )
         return self._validate_trajectory(frame)
+
+    def load_trajectory_from_bytes(self, content: bytes) -> pd.DataFrame:
+        """Load and validate trajectory points from uploaded ASCII content.
+
+        Args:
+            content: CSV or TXT file bytes.
+
+        Returns:
+            Validated trajectory dataframe.
+        """
+        frame = pd.read_csv(BytesIO(content), sep=None, engine="python", comment="#")
+        normalized = frame.rename(
+            columns={
+                "Station": "station",
+                "X": "x",
+                "Y": "y",
+            }
+        )
+        return self._validate_trajectory(normalized)
+
+    def normalize_gcps_dataframe(self, gcps: pd.DataFrame) -> pd.DataFrame:
+        """Validate and normalize a GCP dataframe.
+
+        Args:
+            gcps: Candidate dataframe.
+
+        Returns:
+            Normalized GCP dataframe.
+        """
+        return self._validate_gcps(gcps)
+
+    def normalize_trajectory_dataframe(self, trajectory: pd.DataFrame) -> pd.DataFrame:
+        """Validate and normalize a trajectory dataframe.
+
+        Args:
+            trajectory: Candidate dataframe.
+
+        Returns:
+            Normalized trajectory dataframe.
+        """
+        return self._validate_trajectory(trajectory)
 
     def load_latest_model_run(self) -> dict[str, Any] | None:
         """Load the latest stored modeling configuration.

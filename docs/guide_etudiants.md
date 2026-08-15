@@ -18,6 +18,7 @@ A la fin de la prise en main, vous saurez :
 - lire un rapport de validation qualite ;
 - appeler un workflow via une API REST ;
 - lancer l'interface web ;
+- importer des donnees terrain via des fichiers CSV valides ;
 - comprendre la difference entre `kriging` et `lsc` ;
 - lire les artefacts generes (`SQLite`, `CSV`, `BIN/HDR`, `GTX`, `PNG`) ;
 - modifier les parametres du projet pour faire vos propres essais.
@@ -99,6 +100,40 @@ Vous pouvez modifier plusieurs parametres depuis la CLI :
 - `--show-plot`
   - affiche la figure Matplotlib a l'ecran.
 
+## Importer des donnees terrain par CSV
+
+L'application peut maintenant recevoir deux fichiers :
+
+1. un fichier `GCP` ;
+2. un fichier `trajectoire`.
+
+Formats attendus :
+
+### Fichier GCP
+
+Colonnes obligatoires :
+
+- `name`
+- `x`
+- `y`
+- `h_gnss`
+- `h_niv`
+- `n_grav`
+
+Colonne optionnelle :
+
+- `sigma`
+
+### Fichier trajectoire
+
+Colonnes obligatoires :
+
+- `station`
+- `x`
+- `y`
+
+Cette validation est faite avant le calcul. Si une colonne obligatoire manque, le workflow est refuse avec un message clair.
+
 ## Comprendre la reprojection
 
 La couche `reprojection.py` utilise `pyproj`.
@@ -121,9 +156,9 @@ python main.py --method kriging --grid-step-m 25 --bbox-margin-m 400 --show-plot
 
 ## Comment lire les fichiers produits ?
 
-## 1. `mock_gcps.csv`
+## 1. `input_gcps.csv`
 
-Ce fichier contient les GCPs qui ont servi a l'import ASCII.
+Ce fichier contient les GCPs qui ont servi a l'import ASCII, qu'ils proviennent du mode mock ou d'un upload CSV.
 
 Colonnes principales :
 
@@ -276,6 +311,7 @@ Exemples d'URLs :
 - `GET /api/v1/health`
 - `POST /api/v1/workflows/mock`
 - `POST /api/v1/workflows/from-data`
+- `POST /api/v1/workflows/from-files`
 
 Elle est utile pour :
 
@@ -300,6 +336,13 @@ Puis ouvrir :
 ```text
 http://127.0.0.1:8000
 ```
+
+Dans l'interface web, vous pouvez :
+
+1. rester en mode `mock` pour un essai rapide ;
+2. passer en mode `upload CSV` ;
+3. envoyer un fichier GCP et un fichier trajectoire ;
+4. obtenir directement le rapport qualite et les chemins de sortie.
 
 ## Explication geodesique simple
 
@@ -384,6 +427,19 @@ Puis :
 3. observez le JSON de sortie ;
 4. identifiez les metriques qualite les plus importantes.
 
+## Exercice 5
+
+Preparez deux petits CSV terrain :
+
+1. un fichier GCP valide ;
+2. un fichier trajectoire valide.
+
+Lancez ensuite l'interface web et verifiez :
+
+- que l'upload fonctionne ;
+- que la validation refuse un mauvais schema ;
+- que le rapport qualite est toujours genere.
+
 ## Bonnes pratiques a retenir
 
 - toujours separer donnees, logique metier et presentation ;
@@ -401,3 +457,66 @@ Une progression conseillée pour un TP avancé :
 3. calculer des indicateurs d'erreur ;
 4. brancher une interface web ou une API ;
 5. produire un modele exploitable dans une chaine SIG complete.
+
+## Rappel mathematique
+
+## Harmoniques spheriques
+
+Les harmoniques spheriques sont des fonctions definies sur la sphere. Elles servent a representer un champ global, par exemple le potentiel de gravite terrestre, en somme de composantes de plus en plus fines.
+
+Dans l'esprit, on ecrit un champ comme une somme :
+
+```text
+V(r, theta, lambda) = somme de termes dependants de n et m
+```
+
+Chaque terme apporte une structure spatiale particuliere.
+
+## Fonction de Legendre
+
+Les fonctions de Legendre, et surtout les fonctions de Legendre associees, apparaissent dans la partie angulaire des harmoniques spheriques.
+
+Elles decrivent comment le signal varie avec la colatitude ou la latitude. En geodesie, elles interviennent naturellement dans les developpements du potentiel.
+
+On rencontre souvent :
+
+```text
+P_n(x)
+```
+
+pour les fonctions de Legendre, et :
+
+```text
+P_n^m(x)
+```
+
+pour les fonctions de Legendre associees.
+
+## Degre n
+
+Le degre `n` controle le niveau de detail spatial.
+
+- petit `n` : structures globales, longues longueurs d'onde ;
+- grand `n` : structures plus fines, courtes longueurs d'onde.
+
+En pratique, augmenter `n` revient a enrichir la resolution du modele spectral.
+
+## Ordre m
+
+L'ordre `m` decrit la variation selon la longitude.
+
+Pour un degre donne `n`, l'ordre `m` varie de `0` a `n`.
+
+- `m = 0` : terme zonal ;
+- `0 < m < n` : terme tesseral ;
+- `m = n` : terme sectoriel.
+
+## Lecture geodesique simple
+
+Dans un developpement harmonique du geoide ou du potentiel :
+
+- `n` indique l'echelle du phenomene ;
+- `m` indique comment ce phenomene varie autour de l'axe terrestre ;
+- les fonctions de Legendre relient ces termes a la dependance en latitude.
+
+Ce projet n'implemente pas un modele complet par harmoniques spheriques, mais ce rappel est utile pour comprendre l'arriere-plan theorique des modeles geodesiques globaux et des geoides gravimetriques utilises comme surface de fond.

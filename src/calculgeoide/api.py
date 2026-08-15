@@ -4,13 +4,14 @@ from pathlib import Path
 from typing import Literal
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from starlette.staticfiles import StaticFiles
 
 from .exceptions import CalculGeoideError
 from .models import ProjectMetadata
 from .service import GeodeticWorkflowService, WorkflowArtifacts, WorkflowRequest
+from .uploads import UploadedFileValidator
 from .web import create_web_router
 
 
@@ -89,6 +90,7 @@ def create_api_app() -> FastAPI:
             service, request = _build_service_and_request(payload)
             gcps = pd.DataFrame([item.model_dump() for item in payload.gcps])
             trajectory = pd.DataFrame([item.model_dump() for item in payload.trajectory])
+            gcps, trajectory = service.validate_input_dataframes(gcps=gcps, trajectory=trajectory)
             artifacts = service.run_from_dataframes(
                 request=request,
                 gcps=gcps,
@@ -97,6 +99,50 @@ def create_api_app() -> FastAPI:
         except CalculGeoideError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return _serialize_artifacts(artifacts)
+
+    @app.post("/api/v1/workflows/from-files", tags=["api"])
+    async def run_workflow_from_files(
+        project_name: str = Form(default="Projet Terrain"),
+        output_dir: str = Form(default="outputs_upload"),
+        database: str = Form(default="outputs_upload/geoid_project.sqlite"),
+        method: Literal["kriging", "lsc"] = Form(default="kriging"),
+        grid_step_m: float = Form(default=50.0),
+        bbox_margin_m: float = Form(default=250.0),
+        input_crs: str = Form(default="EPSG:4326"),
+        working_crs: str = Form(default="EPSG:4326"),
+        show_plot: bool = Form(default=False),
+        gcps_file: UploadFile = File(...),
+        trajectory_file: UploadFile = File(...),
+    ) -> dict[str, object]:
+        """Run the workflow from uploaded CSV/TXT files."""
+        payload = WorkflowPayload(
+            project_name=project_name,
+            output_dir=output_dir,
+            database=database,
+            method=method,
+            grid_step_m=grid_step_m,
+            bbox_margin_m=bbox_margin_m,
+            input_crs=input_crs,
+            working_crs=working_crs,
+            show_plot=show_plot,
+        )
+        try:
+            service, request = _build_service_and_request(payload)
+            validator = UploadedFileValidator(service.project_manager)
+            bundle = validator.from_bytes(
+                gcps_content=await gcps_file.read(),
+                trajectory_content=await trajectory_file.read(),
+            )
+            artifacts = service.run_from_dataframes(
+                request=request,
+                gcps=bundle.gcps,
+                trajectory=bundle.trajectory,
+            )
+            response = _serialize_artifacts(artifacts)
+            response["upload_summary"] = bundle.summary()
+            return response
+        except CalculGeoideError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return app
 

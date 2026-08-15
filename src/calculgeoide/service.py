@@ -129,10 +129,15 @@ class GeodeticWorkflowService:
             Generated artifact bundle.
         """
         mock_gcps, mock_trajectory = generate_mock_geodetic_dataset()
-        return self.run_from_dataframes(
-            request=request,
+        input_gcps, input_trajectory = self._prepare_input_data(
             gcps=mock_gcps,
             trajectory=mock_trajectory,
+            request=request,
+        )
+        return self._run_from_input_dataframes(
+            request=request,
+            gcps=input_gcps,
+            trajectory=input_trajectory,
         )
 
     def run_from_dataframes(
@@ -151,19 +156,40 @@ class GeodeticWorkflowService:
         Returns:
             Generated artifact bundle.
         """
+        validated_gcps, validated_trajectory = self.validate_input_dataframes(
+            gcps=gcps,
+            trajectory=trajectory,
+        )
+        return self._run_from_input_dataframes(
+            request=request,
+            gcps=validated_gcps,
+            trajectory=validated_trajectory,
+        )
+
+    def _run_from_input_dataframes(
+        self,
+        request: WorkflowRequest,
+        gcps: pd.DataFrame,
+        trajectory: pd.DataFrame,
+    ) -> WorkflowArtifacts:
+        """Execute the workflow from data already expressed in the input CRS.
+
+        Args:
+            request: Workflow execution settings.
+            gcps: Input GCP dataframe in the request input CRS.
+            trajectory: Input trajectory dataframe in the request input CRS.
+
+        Returns:
+            Generated artifact bundle.
+        """
         request.output_dir.mkdir(parents=True, exist_ok=True)
         request.database_path.parent.mkdir(parents=True, exist_ok=True)
 
-        input_gcps, input_trajectory = self._prepare_input_data(
-            gcps=gcps,
-            trajectory=trajectory,
-            request=request,
-        )
-        ascii_gcps_path = write_gcps_ascii(input_gcps, request.output_dir / "input_gcps.csv")
+        ascii_gcps_path = write_gcps_ascii(gcps, request.output_dir / "input_gcps.csv")
         raw_gcps = self.project_manager.load_gcps_from_ascii(ascii_gcps_path)
         normalized_gcps, normalized_trajectory = self._normalize_input_data(
             gcps=raw_gcps,
-            trajectory=input_trajectory,
+            trajectory=trajectory,
             request=request,
         )
 
@@ -268,4 +294,23 @@ class GeodeticWorkflowService:
         return (
             normalizer.reproject_frame(gcps),
             normalizer.reproject_frame(trajectory),
+        )
+
+    def validate_input_dataframes(
+        self,
+        gcps: pd.DataFrame,
+        trajectory: pd.DataFrame,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Validate caller-provided dataframes before computation.
+
+        Args:
+            gcps: Candidate GCP dataframe.
+            trajectory: Candidate trajectory dataframe.
+
+        Returns:
+            Normalized dataframe pair.
+        """
+        return (
+            self.project_manager.normalize_gcps_dataframe(gcps),
+            self.project_manager.normalize_trajectory_dataframe(trajectory),
         )

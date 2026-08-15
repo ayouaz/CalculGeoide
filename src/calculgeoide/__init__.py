@@ -15,6 +15,7 @@ from .project_manager import ProjectManager
 from .quality import QualityValidator
 from .reprojection import ReprojectionService
 from .service import GeodeticWorkflowService, WorkflowArtifacts, WorkflowRequest
+from .uploads import UploadedDatasetBundle, UploadedFileValidator
 
 __all__ = [
     "GeoidGrid",
@@ -32,4 +33,6 @@ __all__ = [
     "ReprojectionService",
     "WorkflowArtifacts",
     "WorkflowRequest",
+    "UploadedDatasetBundle",
+    "UploadedFileValidator",
 ]
