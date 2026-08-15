@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CalculGeoide Web</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <main class="page">
+        <section class="panel">
+            <h1>CalculGeoide</h1>
+            <p class="lead">
+                Lancez un workflow geodesique, testez une reprojection explicite via pyproj
+                et consultez le rapport qualite sans quitter le navigateur.
+            </p>
+            <form id="workflow-form" class="grid-form">
+                <label>
+                    Nom du projet
+                    <input name="project_name" value="{{ default_payload.project_name }}" required>
+                </label>
+                <label>
+                    Methode
+                    <select name="method">
+                        <option value="kriging">kriging</option>
+                        <option value="lsc">lsc</option>
+                    </select>
+                </label>
+                <label>
+                    Dossier de sortie
+                    <input name="output_dir" value="{{ default_payload.output_dir }}" required>
+                </label>
+                <label>
+                    Base SQLite
+                    <input name="database" value="{{ default_payload.database }}" required>
+                </label>
+                <label>
+                    Pas de grille (m)
+                    <input name="grid_step_m" type="number" step="0.1" value="{{ default_payload.grid_step_m }}" required>
+                </label>
+                <label>
+                    Marge bbox (m)
+                    <input name="bbox_margin_m" type="number" step="0.1" value="{{ default_payload.bbox_margin_m }}" required>
+                </label>
+                <label>
+                    CRS d'entree
+                    <input name="input_crs" value="{{ default_payload.input_crs }}" required>
+                </label>
+                <label>
+                    CRS de travail
+                    <input name="working_crs" value="{{ default_payload.working_crs }}" required>
+                </label>
+                <button type="submit">Executer le workflow</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <h2>Resultats</h2>
+            <div id="status" class="status">En attente d'une execution.</div>
+            <pre id="results" class="results"></pre>
+        </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

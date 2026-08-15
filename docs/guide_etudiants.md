@@ -13,7 +13,11 @@ Ce document est pense pour des etudiants en geomatique, topographie, geodesie ou
 A la fin de la prise en main, vous saurez :
 
 - lancer l'application en ligne de commande ;
+- comprendre comment l'application gere une reprojection explicite via `pyproj` ;
 - identifier le role de chaque couche logicielle ;
+- lire un rapport de validation qualite ;
+- appeler un workflow via une API REST ;
+- lancer l'interface web ;
 - comprendre la difference entre `kriging` et `lsc` ;
 - lire les artefacts generes (`SQLite`, `CSV`, `BIN/HDR`, `GTX`, `PNG`) ;
 - modifier les parametres du projet pour faire vos propres essais.
@@ -63,6 +67,19 @@ Pour utiliser la collocation par moindres carres :
 python main.py --method lsc --output-dir outputs_lsc --database outputs_lsc/geoid_project.sqlite
 ```
 
+## Lancer avec une entree declaree en CRS projete
+
+Pour simuler un jeu de donnees terrain en coordonnees projetees, puis le normaliser vers un CRS geographique de travail :
+
+```bash
+python main.py --input-crs EPSG:32631 --working-crs EPSG:4326 --output-dir outputs_proj --database outputs_proj/geoid_project.sqlite
+```
+
+Ici :
+
+- `EPSG:32631` represente un exemple de systeme projete UTM ;
+- `EPSG:4326` reste le CRS de travail pour permettre l'export GTX.
+
 ## Parametres utiles
 
 Vous pouvez modifier plusieurs parametres depuis la CLI :
@@ -81,6 +98,20 @@ Vous pouvez modifier plusieurs parametres depuis la CLI :
   - marge autour de la trajectoire.
 - `--show-plot`
   - affiche la figure Matplotlib a l'ecran.
+
+## Comprendre la reprojection
+
+La couche `reprojection.py` utilise `pyproj`.
+
+Son role est simple :
+
+1. lire des coordonnees d'entree dans un CRS source ;
+2. transformer ces coordonnees vers un CRS cible ;
+3. fournir au moteur de calcul un jeu de donnees coherent pour le workflow.
+
+Pourquoi est-ce utile ?
+
+Parce qu'en terrain, les donnees peuvent arriver en Lambert, UTM ou autre systeme projete, alors que l'export geodesique final peut exiger un systeme geographique.
 
 Exemple :
 
@@ -192,6 +223,24 @@ Pourquoi utiliser une strategie ?
 
 Parce qu'on peut changer d'algorithme sans recrire tout le workflow.
 
+## Couche validation qualite
+
+Fichier : `src/calculgeoide/quality.py`
+
+Cette couche calcule des indicateurs pour juger la qualite du modele :
+
+- moyenne et ecart-type des residus ;
+- `RMSE` leave-one-out ;
+- `MAE` leave-one-out ;
+- ratio des erreurs inferieures ou egales a 5 cm ;
+- avertissements sur la robustesse du modele.
+
+Question pedagogique :
+
+Pourquoi cette couche est importante ?
+
+Parce qu'un resultat geodesique ne doit pas seulement etre calcule : il doit aussi etre controle.
+
 ## Couche application
 
 Fichier : `src/calculgeoide/service.py`
@@ -215,6 +264,42 @@ Parce qu'elle rend le code plus lisible, plus maintenable, et plus simple a fair
 Fichier : `src/calculgeoide/app.py`
 
 Cette couche transforme les arguments de la ligne de commande en demande de workflow.
+
+## Couche API REST
+
+Fichier : `src/calculgeoide/api.py`
+
+Cette couche expose le moteur de calcul via HTTP.
+
+Exemples d'URLs :
+
+- `GET /api/v1/health`
+- `POST /api/v1/workflows/mock`
+- `POST /api/v1/workflows/from-data`
+
+Elle est utile pour :
+
+- brancher une application externe ;
+- automatiser des traitements ;
+- piloter l'application depuis une interface web.
+
+## Couche web
+
+Fichier : `src/calculgeoide/web.py`
+
+Cette couche fournit une page HTML qui appelle l'API REST.
+
+Pour la lancer :
+
+```bash
+python run_api.py
+```
+
+Puis ouvrir :
+
+```text
+http://127.0.0.1:8000
+```
 
 ## Explication geodesique simple
 
@@ -283,6 +368,21 @@ Modifiez `mock_data.py` pour :
 - deformer davantage la trajectoire.
 
 Puis analysez l'effet sur l'interpolation.
+
+## Exercice 4
+
+Lancez le serveur web :
+
+```bash
+python run_api.py
+```
+
+Puis :
+
+1. ouvrez l'interface dans le navigateur ;
+2. lancez un workflow ;
+3. observez le JSON de sortie ;
+4. identifiez les metriques qualite les plus importantes.
 
 ## Bonnes pratiques a retenir
 

@@ -9,9 +9,13 @@ Application Python OOP pour la gestion de projet geodesique, la modelisation d'u
 - modelisation du residu `delta_N = (h - H) - N_grav`
 - interpolation par krigeage ordinaire (`PyKrige`) ou collocation par moindres carres (`NumPy` / `SciPy`)
 - generation d'une grille 2D reguliere autour de la trajectoire MMS
+- reprojection explicite des donnees terrain via `pyproj`
+- validation qualite avec rapport de metriques et leave-one-out
 - export `BIN/HDR` et `GTX`
 - generation d'une figure de validation `Matplotlib`
 - couche application dediee pour orchestrer le workflow complet
+- couche API REST avec `FastAPI`
+- couche web HTML/CSS pour piloter un workflow depuis le navigateur
 
 ## Lancement
 
@@ -25,20 +29,37 @@ Execution avec la methode LSC :
 python main.py --method lsc --output-dir outputs_lsc --database outputs_lsc/geoid_project.sqlite
 ```
 
+Execution avec donnees d'entree declarees en coordonnees projetees :
+
+```bash
+python main.py --input-crs EPSG:32631 --working-crs EPSG:4326 --output-dir outputs_proj --database outputs_proj/geoid_project.sqlite
+```
+
+Lancer l'API REST et la couche web :
+
+```bash
+python run_api.py
+```
+
 ## Structure
 
 - `src/calculgeoide/project_manager.py` : couche donnees et persistence
 - `src/calculgeoide/geoid_modeler.py` : logique mathematique et strategies
+- `src/calculgeoide/reprojection.py` : couche de reprojection explicite via pyproj
+- `src/calculgeoide/quality.py` : couche validation qualite et controle des calculs
 - `src/calculgeoide/service.py` : couche application / orchestration
 - `src/calculgeoide/exporters.py` : export des grilles
 - `src/calculgeoide/mock_data.py` : generation des donnees factices
 - `src/calculgeoide/visualization.py` : validation graphique
+- `src/calculgeoide/api.py` : couche API REST FastAPI
+- `src/calculgeoide/web.py` : couche web HTML
 - `src/calculgeoide/app.py` : workflow CLI complet
 
 ## Documentation
 
 - `docs/architecture_technique.md` : architecture logicielle et choix techniques
 - `docs/guide_etudiants.md` : guide pas a pas pour apprendre a utiliser l'application
+- `docs/api_web.md` : usage de l'API REST et de l'interface web
 
 ## Dependances
 

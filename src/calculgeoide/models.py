@@ -17,6 +17,7 @@ class ProjectMetadata:
     project_name: str
     database_path: Path
     crs: str
+    input_crs: str = "EPSG:4326"
     coordinate_unit: str = "degrees"
     description: str = ""
 
@@ -30,6 +31,7 @@ class ProjectMetadata:
             "project_name": self.project_name,
             "database_path": str(self.database_path),
             "crs": self.crs,
+            "input_crs": self.input_crs,
             "coordinate_unit": self.coordinate_unit,
             "description": self.description,
         }
@@ -104,3 +106,76 @@ class GeoidGrid:
     delta_surface: FloatArray
     method: str
     metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class ReprojectionConfig:
+    """Explicit coordinate reprojection settings."""
+
+    source_crs: str
+    target_crs: str = "EPSG:4326"
+    always_xy: bool = True
+
+    def as_dict(self) -> dict[str, Any]:
+        """Serialize reprojection settings.
+
+        Returns:
+            JSON-serializable reprojection metadata.
+        """
+        return {
+            "source_crs": self.source_crs,
+            "target_crs": self.target_crs,
+            "always_xy": self.always_xy,
+        }
+
+
+@dataclass(slots=True)
+class QualityMetrics:
+    """Quality indicators produced after a model run."""
+
+    gcp_count: int
+    trajectory_point_count: int
+    grid_rows: int
+    grid_cols: int
+    residual_mean_m: float
+    residual_std_m: float
+    residual_min_m: float
+    residual_max_m: float
+    leave_one_out_rmse_m: float
+    leave_one_out_mae_m: float
+    within_5cm_ratio: float
+
+    def as_dict(self) -> dict[str, float | int]:
+        """Serialize metrics as a dictionary."""
+        return {
+            "gcp_count": self.gcp_count,
+            "trajectory_point_count": self.trajectory_point_count,
+            "grid_rows": self.grid_rows,
+            "grid_cols": self.grid_cols,
+            "residual_mean_m": self.residual_mean_m,
+            "residual_std_m": self.residual_std_m,
+            "residual_min_m": self.residual_min_m,
+            "residual_max_m": self.residual_max_m,
+            "leave_one_out_rmse_m": self.leave_one_out_rmse_m,
+            "leave_one_out_mae_m": self.leave_one_out_mae_m,
+            "within_5cm_ratio": self.within_5cm_ratio,
+        }
+
+
+@dataclass(slots=True)
+class QualityReport:
+    """Quality report for a workflow execution."""
+
+    metrics: QualityMetrics
+    warnings: list[str] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        """Serialize the quality report.
+
+        Returns:
+            Dictionary representation used by API and web layers.
+        """
+        return {
+            "metrics": self.metrics.as_dict(),
+            "warnings": self.warnings,
+        }

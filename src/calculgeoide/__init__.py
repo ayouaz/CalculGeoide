@@ -2,8 +2,18 @@
 
 from .exporters import GridExporter
 from .geoid_modeler import GeoidModeler
-from .models import GeoidGrid, GridDefinition, ModelParameters, ProjectMetadata
+from .models import (
+    GeoidGrid,
+    GridDefinition,
+    ModelParameters,
+    ProjectMetadata,
+    QualityMetrics,
+    QualityReport,
+    ReprojectionConfig,
+)
 from .project_manager import ProjectManager
+from .quality import QualityValidator
+from .reprojection import ReprojectionService
 from .service import GeodeticWorkflowService, WorkflowArtifacts, WorkflowRequest
 
 __all__ = [
@@ -15,6 +25,11 @@ __all__ = [
     "ModelParameters",
     "ProjectManager",
     "ProjectMetadata",
+    "QualityMetrics",
+    "QualityReport",
+    "QualityValidator",
+    "ReprojectionConfig",
+    "ReprojectionService",
     "WorkflowArtifacts",
     "WorkflowRequest",
 ]

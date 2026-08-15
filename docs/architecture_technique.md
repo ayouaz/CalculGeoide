@@ -14,7 +14,7 @@ Le cas d'usage cible est un audit topographique par LiDAR mobile sur un troncon 
 
 ## Vue en couches
 
-L'application suit une architecture en 5 couches.
+L'application suit une architecture en 8 couches.
 
 1. Couche de presentation
    - fichier : `src/calculgeoide/app.py`
@@ -28,13 +28,25 @@ L'application suit une architecture en 5 couches.
    - fichier : `src/calculgeoide/project_manager.py`
    - role : creer le schema SQLite, importer les GCPs, persister la trajectoire et les parametres de modelisation.
 
-4. Couche metier / mathematique
+4. Couche de reprojection
+   - fichier : `src/calculgeoide/reprojection.py`
+   - role : convertir explicitement des donnees terrain depuis un CRS projete vers un CRS geographique de travail via `pyproj`.
+
+5. Couche metier / mathematique
    - fichier : `src/calculgeoide/geoid_modeler.py`
    - role : generer la grille, convertir les coordonnees en repere metrique local, interpoler `delta_N`, reconstruire la surface hybride.
 
-5. Couche export et restitution
+6. Couche validation qualite
+   - fichier : `src/calculgeoide/quality.py`
+   - role : produire des indicateurs de controle, dont le leave-one-out RMSE et le ratio de predictions sous 5 cm.
+
+7. Couche export et restitution
    - fichiers : `src/calculgeoide/exporters.py`, `src/calculgeoide/visualization.py`
    - role : exporter les grilles et produire la figure de validation.
+
+8. Couches API REST et web
+   - fichiers : `src/calculgeoide/api.py`, `src/calculgeoide/web.py`
+   - role : exposer les workflows en JSON et proposer une interface HTML/CSS simple.
 
 ## Organisation des modules
 
@@ -46,6 +58,10 @@ L'application suit une architecture en 5 couches.
   - generation d'un jeu de donnees fictif de 11 GCPs et d'une trajectoire MMS.
 - `service.py`
   - objets `WorkflowRequest`, `WorkflowArtifacts` et `GeodeticWorkflowService`.
+- `reprojection.py`
+  - objets `ReprojectionConfig` et `ReprojectionService`.
+- `quality.py`
+  - objet `QualityValidator` et rapport de qualite.
 
 ## Workflow logique
 
@@ -55,12 +71,14 @@ Le workflow complet est le suivant :
 2. generation des donnees fictives ;
 3. export des GCPs en CSV ;
 4. import du CSV dans SQLite ;
-5. chargement des GCPs et de la trajectoire depuis SQLite ;
-6. sauvegarde des parametres de modelisation ;
-7. interpolation du residu `delta_N` ;
-8. calcul de la grille hybride `N_hybride = N_grav + delta_N_interpole` ;
-9. export des fichiers `BIN`, `HDR` et `GTX` ;
-10. production d'une image de validation.
+5. reprojection explicite des donnees d'entree vers le CRS de travail ;
+6. chargement des GCPs et de la trajectoire depuis SQLite ;
+7. sauvegarde des parametres de modelisation ;
+8. interpolation du residu `delta_N` ;
+9. calcul de la grille hybride `N_hybride = N_grav + delta_N_interpole` ;
+10. controle qualite du calcul ;
+11. export des fichiers `BIN`, `HDR` et `GTX` ;
+12. production d'une image de validation.
 
 ## Modele de donnees SQLite
 
@@ -163,6 +181,41 @@ L'export GTX ecrit :
 - un encodage Big Endian conforme a l'usage NOAA / PROJ.
 
 Le format GTX est pertinent pour les grilles de correction verticale et les usages de transformation geodesique.
+
+## Reprojection explicite
+
+La couche `reprojection.py` permet de brancher des donnees terrain exprimees dans un CRS projete, par exemple `EPSG:32631`, puis de les normaliser vers un CRS geographique de travail, par defaut `EPSG:4326`.
+
+Cette etape est importante car :
+
+- le calcul des distances reste coherent ;
+- l'export GTX exige des coordonnees geographiques ;
+- on peut garder une interface simple pour les utilisateurs terrain.
+
+## Validation qualite
+
+La couche `quality.py` produit un rapport comprenant :
+
+- nombre de GCPs ;
+- nombre de points de trajectoire ;
+- dimensions de la grille ;
+- statistiques sur les residus ;
+- `RMSE` leave-one-out ;
+- `MAE` leave-one-out ;
+- ratio des predictions sous 5 cm ;
+- messages d'avertissement.
+
+Ce rapport est expose par la CLI, l'API REST et la couche web.
+
+## API REST et couche web
+
+L'API REST expose notamment :
+
+- `GET /api/v1/health`
+- `POST /api/v1/workflows/mock`
+- `POST /api/v1/workflows/from-data`
+
+La couche web fournit une page HTML simple qui appelle cette API pour lancer un workflow et afficher le rapport de sortie.
 
 ## Choix de conception importants
 

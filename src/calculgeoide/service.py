@@ -3,11 +3,21 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import pandas as pd
+
 from .exporters import GridExporter
 from .geoid_modeler import GeoidModeler
 from .mock_data import generate_mock_geodetic_dataset, write_gcps_ascii
-from .models import GeoidGrid, ModelParameters, ProjectMetadata
+from .models import (
+    GeoidGrid,
+    ModelParameters,
+    ProjectMetadata,
+    QualityReport,
+    ReprojectionConfig,
+)
 from .project_manager import ProjectManager
+from .quality import QualityValidator
+from .reprojection import ReprojectionService
 from .visualization import plot_validation_map
 
 
@@ -22,6 +32,8 @@ class WorkflowRequest:
         method: Interpolation method, ``kriging`` or ``lsc``.
         grid_step_m: Regular grid spacing in meters.
         bbox_margin_m: Margin added around the trajectory envelope.
+        input_crs: CRS of incoming terrain data.
+        working_crs: Geographic CRS used internally and for GTX export.
         show_plot: Whether to display the Matplotlib figure.
     """
 
@@ -31,6 +43,8 @@ class WorkflowRequest:
     method: str
     grid_step_m: float
     bbox_margin_m: float
+    input_crs: str = "EPSG:4326"
+    working_crs: str = "EPSG:4326"
     show_plot: bool = False
 
 
@@ -45,6 +59,7 @@ class WorkflowArtifacts:
         hdr_grid: Companion ASCII header path.
         gtx_grid: GTX grid path.
         validation_figure: Matplotlib validation figure path.
+        quality_report: Validation report for the model run.
         grid: Computed hybrid geoid grid kept in memory.
     """
 
@@ -54,10 +69,27 @@ class WorkflowArtifacts:
     hdr_grid: Path
     gtx_grid: Path
     validation_figure: Path
+    quality_report: QualityReport
     grid: GeoidGrid
 
+    def as_dict(self) -> dict[str, object]:
+        """Expose artifact content as a plain dictionary.
+
+        Returns:
+            Mapping between artifact labels, filesystem paths and quality report.
+        """
+        return {
+            "database": self.database,
+            "ascii_gcps": self.ascii_gcps,
+            "bin": self.bin_grid,
+            "hdr": self.hdr_grid,
+            "gtx": self.gtx_grid,
+            "figure": self.validation_figure,
+            "quality_report": self.quality_report.as_dict(),
+        }
+
     def as_path_dict(self) -> dict[str, Path]:
-        """Expose artifact file paths as a plain dictionary.
+        """Expose artifact file paths only.
 
         Returns:
             Mapping between artifact labels and filesystem paths.
@@ -85,6 +117,7 @@ class GeodeticWorkflowService:
         self.project_manager = ProjectManager(metadata=metadata)
         self.modeler = GeoidModeler(coordinate_unit=metadata.coordinate_unit)
         self.exporter = GridExporter()
+        self.quality_validator = QualityValidator(coordinate_unit=metadata.coordinate_unit)
 
     def run(self, request: WorkflowRequest) -> WorkflowArtifacts:
         """Execute the end-to-end workflow.
@@ -95,14 +128,48 @@ class GeodeticWorkflowService:
         Returns:
             Generated artifact bundle.
         """
+        mock_gcps, mock_trajectory = generate_mock_geodetic_dataset()
+        return self.run_from_dataframes(
+            request=request,
+            gcps=mock_gcps,
+            trajectory=mock_trajectory,
+        )
+
+    def run_from_dataframes(
+        self,
+        request: WorkflowRequest,
+        gcps: pd.DataFrame,
+        trajectory: pd.DataFrame,
+    ) -> WorkflowArtifacts:
+        """Execute the workflow from caller-provided dataframes.
+
+        Args:
+            request: Workflow execution settings.
+            gcps: Input GCP dataframe in the request input CRS.
+            trajectory: Input trajectory dataframe in the request input CRS.
+
+        Returns:
+            Generated artifact bundle.
+        """
         request.output_dir.mkdir(parents=True, exist_ok=True)
         request.database_path.parent.mkdir(parents=True, exist_ok=True)
 
-        mock_gcps, mock_trajectory = generate_mock_geodetic_dataset()
-        ascii_gcps_path = write_gcps_ascii(mock_gcps, request.output_dir / "mock_gcps.csv")
+        input_gcps, input_trajectory = self._prepare_input_data(
+            gcps=gcps,
+            trajectory=trajectory,
+            request=request,
+        )
+        ascii_gcps_path = write_gcps_ascii(input_gcps, request.output_dir / "input_gcps.csv")
+        raw_gcps = self.project_manager.load_gcps_from_ascii(ascii_gcps_path)
+        normalized_gcps, normalized_trajectory = self._normalize_input_data(
+            gcps=raw_gcps,
+            trajectory=input_trajectory,
+            request=request,
+        )
 
-        self.project_manager.replace_trajectory(mock_trajectory)
-        imported_gcps = self.project_manager.import_gcps_from_ascii(ascii_gcps_path)
+        self.project_manager.replace_trajectory(normalized_trajectory)
+        self.project_manager.replace_gcps(normalized_gcps)
+        imported_gcps = self.project_manager.load_gcps_from_sqlite()
         gcps_from_db = self.project_manager.load_gcps_from_sqlite()
         trajectory_from_db = self.project_manager.load_trajectory_from_sqlite()
 
@@ -128,6 +195,12 @@ class GeodeticWorkflowService:
             output_path=request.output_dir / "hybrid_geoid_validation.png",
             show_plot=request.show_plot,
         )
+        quality_report = self.quality_validator.evaluate(
+            gcps=gcps_from_db,
+            trajectory=trajectory_from_db,
+            grid=grid,
+            parameters=parameters,
+        )
         return WorkflowArtifacts(
             database=request.database_path,
             ascii_gcps=ascii_gcps_path,
@@ -135,5 +208,64 @@ class GeodeticWorkflowService:
             hdr_grid=hdr_path,
             gtx_grid=gtx_path,
             validation_figure=figure_path,
+            quality_report=quality_report,
             grid=grid,
+        )
+
+    def _prepare_input_data(
+        self,
+        gcps: pd.DataFrame,
+        trajectory: pd.DataFrame,
+        request: WorkflowRequest,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Prepare source data in the declared input CRS.
+
+        Args:
+            gcps: Reference data in the working CRS.
+            trajectory: Reference trajectory in the working CRS.
+            request: Workflow execution settings.
+
+        Returns:
+            Dataframes expressed in the request input CRS.
+        """
+        if request.input_crs == request.working_crs:
+            return gcps.copy(), trajectory.copy()
+
+        to_input = ReprojectionService(
+            ReprojectionConfig(
+                source_crs=request.working_crs,
+                target_crs=request.input_crs,
+            )
+        )
+        return (
+            to_input.reproject_frame(gcps),
+            to_input.reproject_frame(trajectory),
+        )
+
+    def _normalize_input_data(
+        self,
+        gcps: pd.DataFrame,
+        trajectory: pd.DataFrame,
+        request: WorkflowRequest,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Normalize source data to the internal geographic working CRS.
+
+        Args:
+            gcps: Input GCP dataframe.
+            trajectory: Input trajectory dataframe.
+            request: Workflow execution settings.
+
+        Returns:
+            Reprojected dataframes in the working CRS.
+        """
+        normalizer = ReprojectionService(
+            ReprojectionConfig(
+                source_crs=request.input_crs,
+                target_crs=request.working_crs,
+            )
+        )
+        normalizer.ensure_target_is_geographic()
+        return (
+            normalizer.reproject_frame(gcps),
+            normalizer.reproject_frame(trajectory),
         )

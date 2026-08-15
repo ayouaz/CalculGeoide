@@ -264,17 +264,10 @@ class GeoidModeler:
         Returns:
             Hybrid geoid grid.
         """
-        gcps_x = gcps["x"].to_numpy(dtype=np.float64)
-        gcps_y = gcps["y"].to_numpy(dtype=np.float64)
-        transformer = CoordinateTransformer.from_xy(gcps_x, gcps_y, self.coordinate_unit)
-
-        source_metric_x, source_metric_y = transformer.to_metric(gcps_x, gcps_y)
-        source_points = np.column_stack((source_metric_x, source_metric_y))
-        residuals = ((gcps["h_gnss"] - gcps["h_niv"]) - gcps["n_grav"]).to_numpy(dtype=np.float64)
-        sigmas = gcps["sigma"].to_numpy(dtype=np.float64)
-
-        strategy = self._make_strategy(parameters.method)
-        strategy.fit(source_points, residuals, sigmas, parameters)
+        source_points, residuals, transformer, strategy = self.fit_residual_model(
+            gcps=gcps,
+            parameters=parameters,
+        )
 
         grid_definition = self.generate_regular_grid(
             trajectory=trajectory,
@@ -305,6 +298,55 @@ class GeoidModeler:
                 "bbox_margin_m": parameters.bbox_margin_m,
             },
         )
+
+    def fit_residual_model(
+        self,
+        gcps: pd.DataFrame,
+        parameters: ModelParameters,
+    ) -> tuple[FloatArray, FloatArray, CoordinateTransformer, InterpolationStrategy]:
+        """Fit the interpolation strategy on GCP residuals.
+
+        Args:
+            gcps: GCP dataframe loaded from the project.
+            parameters: Modeling parameters.
+
+        Returns:
+            Source points, residuals, metric transformer and fitted strategy.
+        """
+        gcps_x = gcps["x"].to_numpy(dtype=np.float64)
+        gcps_y = gcps["y"].to_numpy(dtype=np.float64)
+        transformer = CoordinateTransformer.from_xy(gcps_x, gcps_y, self.coordinate_unit)
+        source_metric_x, source_metric_y = transformer.to_metric(gcps_x, gcps_y)
+        source_points = np.column_stack((source_metric_x, source_metric_y))
+        residuals = ((gcps["h_gnss"] - gcps["h_niv"]) - gcps["n_grav"]).to_numpy(dtype=np.float64)
+        sigmas = gcps["sigma"].to_numpy(dtype=np.float64)
+
+        strategy = self._make_strategy(parameters.method)
+        strategy.fit(source_points, residuals, sigmas, parameters)
+        return source_points, residuals, transformer, strategy
+
+    def predict_residuals(
+        self,
+        gcps: pd.DataFrame,
+        parameters: ModelParameters,
+        target_x: FloatArray,
+        target_y: FloatArray,
+    ) -> FloatArray:
+        """Predict residuals at arbitrary target coordinates.
+
+        Args:
+            gcps: GCP dataframe used for model fitting.
+            parameters: Modeling parameters.
+            target_x: Target x coordinates in project CRS.
+            target_y: Target y coordinates in project CRS.
+
+        Returns:
+            Predicted delta_N values.
+        """
+        _, _, transformer, strategy = self.fit_residual_model(gcps=gcps, parameters=parameters)
+        metric_x, metric_y = transformer.to_metric(target_x, target_y)
+        target_points = np.column_stack((metric_x, metric_y))
+        return strategy.predict(target_points)
 
     def generate_regular_grid(
         self,

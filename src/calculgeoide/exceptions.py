@@ -16,3 +16,11 @@ class ModelingError(CalculGeoideError):
 
 class ExportError(CalculGeoideError):
     """Raised when a grid export cannot be completed."""
+
+
+class ReprojectionError(CalculGeoideError):
+    """Raised when coordinate reprojection fails."""
+
+
+class QualityValidationError(CalculGeoideError):
+    """Raised when quality control cannot be completed."""

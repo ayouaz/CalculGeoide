@@ -53,6 +53,16 @@ def build_argument_parser() -> argparse.ArgumentParser:
         help="Marge autour de la trajectoire en metres.",
     )
     parser.add_argument(
+        "--input-crs",
+        default="EPSG:4326",
+        help="CRS des donnees entrantes, par exemple EPSG:32631.",
+    )
+    parser.add_argument(
+        "--working-crs",
+        default="EPSG:4326",
+        help="CRS geographique de travail utilise pour le calcul et l'export GTX.",
+    )
+    parser.add_argument(
         "--show-plot",
         action="store_true",
         help="Afficher la figure Matplotlib en plus de l'enregistrer.",
@@ -77,7 +87,8 @@ def run_workflow(arguments: argparse.Namespace) -> dict[str, Path]:
     metadata = ProjectMetadata(
         project_name=arguments.project_name,
         database_path=database_path,
-        crs="EPSG:4326",
+        crs=arguments.working_crs,
+        input_crs=arguments.input_crs,
         coordinate_unit="degrees",
         description="Projet geodesique LiDAR mobile pour audit topographique autoroutier.",
     )
@@ -88,11 +99,16 @@ def run_workflow(arguments: argparse.Namespace) -> dict[str, Path]:
         method=arguments.method,
         grid_step_m=arguments.grid_step_m,
         bbox_margin_m=arguments.bbox_margin_m,
+        input_crs=arguments.input_crs,
+        working_crs=arguments.working_crs,
         show_plot=arguments.show_plot,
     )
     service = GeodeticWorkflowService(metadata=metadata)
     artifacts = service.run(request)
-    return artifacts.as_path_dict()
+    result = artifacts.as_path_dict()
+    rmse = artifacts.quality_report.metrics.leave_one_out_rmse_m
+    print(f"RMSE leave-one-out: {rmse:.4f} m")
+    return result
 
 
 def main(argv: Sequence[str] | None = None) -> int:
