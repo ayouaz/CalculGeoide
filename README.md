@@ -11,6 +11,7 @@ Application Python OOP pour la gestion de projet geodesique, la modelisation d'u
 - generation d'une grille 2D reguliere autour de la trajectoire MMS
 - export `BIN/HDR` et `GTX`
 - generation d'une figure de validation `Matplotlib`
+- couche application dediee pour orchestrer le workflow complet
 
 ## Lancement
 
@@ -28,10 +29,16 @@ python main.py --method lsc --output-dir outputs_lsc --database outputs_lsc/geoi
 
 - `src/calculgeoide/project_manager.py` : couche donnees et persistence
 - `src/calculgeoide/geoid_modeler.py` : logique mathematique et strategies
+- `src/calculgeoide/service.py` : couche application / orchestration
 - `src/calculgeoide/exporters.py` : export des grilles
 - `src/calculgeoide/mock_data.py` : generation des donnees factices
 - `src/calculgeoide/visualization.py` : validation graphique
 - `src/calculgeoide/app.py` : workflow CLI complet
+
+## Documentation
+
+- `docs/architecture_technique.md` : architecture logicielle et choix techniques
+- `docs/guide_etudiants.md` : guide pas a pas pour apprendre a utiliser l'application
 
 ## Dependances
 

@@ -5,13 +5,9 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .exporters import GridExporter
 from .exceptions import CalculGeoideError
-from .geoid_modeler import GeoidModeler
-from .mock_data import generate_mock_geodetic_dataset, write_gcps_ascii
-from .models import ModelParameters, ProjectMetadata
-from .project_manager import ProjectManager
-from .visualization import plot_validation_map
+from .models import ProjectMetadata
+from .service import GeodeticWorkflowService, WorkflowRequest
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -85,47 +81,18 @@ def run_workflow(arguments: argparse.Namespace) -> dict[str, Path]:
         coordinate_unit="degrees",
         description="Projet geodesique LiDAR mobile pour audit topographique autoroutier.",
     )
-    project_manager = ProjectManager(metadata=metadata)
-
-    mock_gcps, mock_trajectory = generate_mock_geodetic_dataset()
-    ascii_gcps_path = write_gcps_ascii(mock_gcps, output_dir / "mock_gcps.csv")
-    project_manager.replace_trajectory(mock_trajectory)
-    imported_gcps = project_manager.import_gcps_from_ascii(ascii_gcps_path)
-    gcps_from_db = project_manager.load_gcps_from_sqlite()
-    trajectory_from_db = project_manager.load_trajectory_from_sqlite()
-
-    parameters = ModelParameters(
+    request = WorkflowRequest(
+        project_name=arguments.project_name,
+        output_dir=output_dir,
+        database_path=database_path,
         method=arguments.method,
         grid_step_m=arguments.grid_step_m,
         bbox_margin_m=arguments.bbox_margin_m,
-    )
-    project_manager.save_model_parameters(parameters)
-
-    modeler = GeoidModeler(coordinate_unit=metadata.coordinate_unit)
-    grid = modeler.build_hybrid_grid(
-        gcps=gcps_from_db,
-        trajectory=trajectory_from_db,
-        parameters=parameters,
-    )
-
-    exporter = GridExporter()
-    bin_path, hdr_path = exporter.to_bin(grid, output_dir / "hybrid_geoid_grid")
-    gtx_path = exporter.to_gtx(grid, output_dir / "hybrid_geoid_grid.gtx")
-    figure_path = plot_validation_map(
-        grid=grid,
-        trajectory=trajectory_from_db,
-        gcps=imported_gcps,
-        output_path=output_dir / "hybrid_geoid_validation.png",
         show_plot=arguments.show_plot,
     )
-    return {
-        "database": database_path,
-        "ascii_gcps": ascii_gcps_path,
-        "bin": bin_path,
-        "hdr": hdr_path,
-        "gtx": gtx_path,
-        "figure": figure_path,
-    }
+    service = GeodeticWorkflowService(metadata=metadata)
+    artifacts = service.run(request)
+    return artifacts.as_path_dict()
 
 
 def main(argv: Sequence[str] | None = None) -> int:
